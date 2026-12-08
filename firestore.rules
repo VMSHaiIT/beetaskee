@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function userDoc(id) { return get(/databases/$(db)/documents/users/$(id)).data; }
+    function me() { return userDoc(uid()); }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+    function isApprovedAgent() {
+      return signedIn() && me().role == 'agent' && me().status == 'approved';
+    }
+    function isApprovedTasker() {
+      return signedIn() && me().role == 'tasker' && me().status == 'approved';
+    }
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------------- Người dùng ----------------
+    match /users/{userId} {
+      allow read: if signedIn() && (
+        uid() == userId ||
+        isAdmin() ||
+        // Agent đọc hồ sơ Tasker thuộc mình
+        (resource.data.role == 'tasker' && resource.data.agentId == uid())
+      );
+
+      // Tự đăng ký: luôn ở trạng thái chờ duyệt, không tự cộng tiền
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.balance == 0
+        && request.resource.data.completedJobs == 0
+        && (
+          request.resource.data.role == 'agent' ||
+          (request.resource.data.role == 'tasker'
+            && userDoc(request.resource.data.agentId).role == 'agent'
+            && userDoc(request.resource.data.agentId).status == 'approved')
+        );
+
+      allow update: if signedIn() && (
+        isAdmin() ||
+        // Tự sửa một số thông tin cá nhân
+        (uid() == userId && onlyChanged(['phone', 'address', 'avatarUrl'])) ||
+        // Agent duyệt / từ chối / khóa Tasker của mình
+        (isApprovedAgent()
+          && resource.data.role == 'tasker'
+          && resource.data.agentId == uid()
+          && onlyChanged(['status', 'rejectReason', 'reviewedAt'])
+          && request.resource.data.status in ['pending', 'approved', 'rejected', 'suspended'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---------------- Mã Agent ----------------
+    match /agentCodes/{code} {
+      allow read: if true; // Tasker tra mã trước khi đăng ký
+      allow create: if signedIn()
+        && request.resource.data.agentId == uid()
+        && request.resource.data.active == false;
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------------- Công việc ----------------
+    match /jobs/{jobId} {
+      allow read: if signedIn() && (
+        isAdmin() ||
+        resource.data.agentId == uid() ||
+        resource.data.taskerId == uid() ||
+        (isApprovedTasker() && resource.data.agentId == me().agentId)
+      );
+
+      allow create: if isApprovedAgent()
+        && request.resource.data.agentId == uid()
+        && request.resource.data.status == 'open'
+        && request.resource.data.taskerId == null
+        && request.resource.data.price > 0;
+
+      allow update: if signedIn() && (
+        isAdmin() ||
+
+        // Agent: giao việc / đổi Tasker / hủy (không được tự đánh dấu hoàn thành)
+        (isApprovedAgent()
+          && resource.data.agentId == uid()
+          && request.resource.data.agentId == uid()
+          && request.resource.data.status in ['open', 'assigned', 'cancelled']
+          && !(resource.data.status in ['completed', 'cancelled'])
+          && (request.resource.data.taskerId == null
+              || userDoc(request.resource.data.taskerId).agentId == uid())) ||
+
+        // Tasker nhận việc đang mở của Agent mình
+        (isApprovedTasker()
+          && resource.data.agentId == me().agentId
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'assigned'
+          && request.resource.data.taskerId == uid()
+          && onlyChanged(['status', 'taskerId', 'taskerName', 'assignedAt'])) ||
+
+        // Tasker bắt đầu làm
+        (isApprovedTasker()
+          && resource.data.taskerId == uid()
+          && resource.data.status == 'assigned'
+          && request.resource.data.status == 'inProgress'
+          && onlyChanged(['status', 'startedAt'])) ||
+
+        // Tasker hoàn thành → Cloud Function chia tiền
+        (isApprovedTasker()
+          && resource.data.taskerId == uid()
+          && resource.data.status == 'inProgress'
+          && request.resource.data.status == 'completed'
+          && onlyChanged(['status', 'completedAt']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---------------- Giao dịch ví (chỉ Cloud Function ghi) ----------------
+    match /transactions/{txId} {
+      allow read: if signedIn() && (resource.data.userId == uid() || isAdmin());
+      allow write: if false;
+    }
+
+    // ---------------- Cấu hình ----------------
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
