@@ -5,7 +5,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string] $PublishPath,
-    [string] $DeployRoot = 'D:\Deployments\Beetaskee',
+    [string] $DeployRoot = 'C:\Deployments\Beetaskee',
     [int] $SampleSize = 40
 )
 

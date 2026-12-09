@@ -41,10 +41,11 @@ jobs:
             Format-Table -AutoSize | Out-String -Width 4096 | Write-Host
 
           $productionPath = 'C:\web\beetaskee'
-          $targetConfig = 'D:\Deployments\Beetaskee\iis-target.json'
+          $targetConfig = 'C:\Deployments\Beetaskee\iis-target.json'
           Write-Host "Production directory exists: $(Test-Path -LiteralPath $productionPath -PathType Container)"
-          Write-Host "Backup drive D: exists: $(Test-Path -LiteralPath 'D:\' -PathType Container)"
           Write-Host "Target configuration exists: $(Test-Path -LiteralPath $targetConfig)"
+          Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" |
+            Select-Object DeviceID, DriveType, FileSystem, FreeSpace | Format-Table -AutoSize
           Write-Host 'Required for build: Flutter SDK (verified locally with 3.50.0 / Dart 3.14.0), Git, curl and robocopy.'
           Get-Command git.exe, flutter.bat, curl.exe, robocopy.exe | Select-Object Name, Source | Format-Table -AutoSize
           flutter.bat --version

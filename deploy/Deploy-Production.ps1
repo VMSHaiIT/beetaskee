@@ -6,7 +6,7 @@
 param(
     [Parameter(Mandatory = $true)][string] $PublishPath,
     [ValidateSet('BackupOnly', 'Deploy')][string] $Mode = 'BackupOnly',
-    [string] $DeployRoot = 'D:\Deployments\Beetaskee',
+    [string] $DeployRoot = 'C:\Deployments\Beetaskee',
     [string] $CommitSha = $env:GITHUB_SHA,
     [int] $HealthTimeoutSec = 180,
     [int] $StopTimeoutSec = 120

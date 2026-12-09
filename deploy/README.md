@@ -55,7 +55,8 @@ Bảng IIS xác nhận site và app pool beetaskee dùng C:\web\beetaskee, với
 
 ~~~powershell
 Get-ChildItem -LiteralPath 'C:\web\beetaskee' -Force | Select-Object Name, Mode
-Test-Path -LiteralPath 'D:\' -PathType Container
+Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" |
+    Select-Object DeviceID, DriveType, FileSystem, FreeSpace
 ~~~
 
 ### Site đã tồn tại
@@ -86,13 +87,13 @@ Site Beetaskee hiện đã có bản Flutter Web. Giữ nguyên thư mục produ
 ~~~powershell
 $ErrorActionPreference = 'Stop'
 Import-Module WebAdministration
-$productionPath = Read-Host 'New, unused Beetaskee IIS folder on D:'
+$productionPath = Read-Host 'New, unused Beetaskee IIS folder on a local drive'
 $publishPath = Read-Host 'Extracted beetaskee-web artifact folder'
 $siteName = 'Beetaskee'
 $poolName = 'Beetaskee'
 $siteHost = Read-Host 'Beetaskee web hostname'
 $thumbprint = Read-Host 'TLS certificate thumbprint in LocalMachine\My'
-if ($productionPath -notmatch '^D:\\[^\\]' -or -not $siteHost) { throw 'Use a dedicated folder on D: and a hostname.' }
+if ($productionPath -notmatch '^[A-Za-z]:\\[^\\]' -or -not $siteHost) { throw 'Use a dedicated local folder and a hostname.' }
 if (Test-Path -LiteralPath $productionPath) { throw 'Production folder already exists. Use the existing-site procedure.' }
 if ((Test-Path -LiteralPath "IIS:\Sites\$siteName") -or (Test-Path -LiteralPath "IIS:\AppPools\$poolName")) {
     throw 'The IIS site or app pool already exists.'
@@ -122,12 +123,11 @@ web.config trong artifact cấu hình tài liệu mặc định và MIME cho JSO
 
 ### Khai báo đích đã xác minh
 
-File [iis-target.example.json](iis-target.example.json) đã điền các giá trị IIS đã xác minh. Trên server, dùng PowerShell admin để tạo D:\Deployments\Beetaskee\iis-target.json. Dùng projectId trong cấu hình SDK của Firebase Web app đã đưa vào biến BEETASKEE_FIREBASE_WEB_CONFIG. Cập nhật danh sách nếu thêm site, pool hoặc hostname trỏ vào cùng physical path.
+File [iis-target.example.json](iis-target.example.json) đã điền các giá trị IIS đã xác minh. Trên server, dùng PowerShell admin để tạo C:\Deployments\Beetaskee\iis-target.json. Dùng projectId trong cấu hình SDK của Firebase Web app đã đưa vào biến BEETASKEE_FIREBASE_WEB_CONFIG. Cập nhật danh sách nếu thêm site, pool hoặc hostname trỏ vào cùng physical path.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-if (-not (Test-Path -LiteralPath 'D:\' -PathType Container)) { throw 'Backup drive D: is unavailable.' }
-$deployRoot = 'D:\Deployments\Beetaskee'
+$deployRoot = 'C:\Deployments\Beetaskee'
 $firebaseProjectId = (Read-Host 'Project ID from the Beetaskee Firebase Web config').Trim()
 if ($firebaseProjectId -notmatch '^[a-z][a-z0-9-]+$') { throw 'Enter the real Firebase project ID.' }
 $productionPath = 'C:\web\beetaskee'
@@ -159,14 +159,14 @@ CI luôn bảo vệ web.config và thư mục logs. Ảnh CCCD và ảnh hồ s�
 
 1. Chạy **Build Beetaskee** trên main với BEETASKEE_DEPLOY_MODE trống hoặc BackupOnly. Xác nhận log có **Config check OK**, **Snapshot verified**, số file backup khớp và **RESULT: SUCCESS (BackupOnly)**.
 2. Khi ít người dùng, đặt repository variable **BEETASKEE_DEPLOY_MODE** thành **Deploy** và chạy lại **Build Beetaskee**. Kiểm tra log cho từng hostname, bản release đúng và **RESULT: SUCCESS (Deploy)**. Sau đó mở website để thử đăng nhập và luồng chọn ảnh. Mỗi lần push main sẽ deploy chừng nào biến còn là Deploy.
-3. Khi health check sau khi copy thất bại, script thử phục hồi backup của lần chạy đó và kiểm tra lại các host. Mỗi lần chạy lưu transcript tại D:\Deployments\Beetaskee\logs và lưu backup tại D:\Deployments\Beetaskee\backup.
+3. Khi health check sau khi copy thất bại, script thử phục hồi backup của lần chạy đó và kiểm tra lại các host. Mỗi lần chạy lưu transcript tại C:\Deployments\Beetaskee\logs và lưu backup tại C:\Deployments\Beetaskee\backup.
 
 ## 5. Tạm dừng deploy hoặc rollback
 
 Đổi **BEETASKEE_DEPLOY_MODE** về **BackupOnly** trước để các lần chạy sau chỉ backup. Đợi workflow deploy đang chạy kết thúc trước khi rollback. Mở PowerShell admin trên server.
 
 ~~~powershell
-$rollback = 'D:\Deployments\Beetaskee\Rollback-Production.ps1'
+$rollback = 'C:\Deployments\Beetaskee\Rollback-Production.ps1'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rollback -List
 $backupName = Read-Host 'Backup name from the list'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rollback -BackupName $backupName

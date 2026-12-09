@@ -13,7 +13,7 @@ param(
     [Parameter(ParameterSetName = 'Backup')][switch] $IncludeConfig,
     [Parameter(Mandatory = $true, ParameterSetName = 'Release')][string] $ReleaseName,
     [switch] $Force,
-    [string] $DeployRoot = 'D:\Deployments\Beetaskee',
+    [string] $DeployRoot = 'C:\Deployments\Beetaskee',
     [int] $HealthTimeoutSec = 180,
     [int] $StopTimeoutSec = 120
 )
