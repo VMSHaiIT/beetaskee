@@ -48,6 +48,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $mode = if ($env:BEETASKEE_DEPLOY_MODE -ceq 'Deploy') { 'Deploy' } else { 'BackupOnly' }
+          $publishPath = Join-Path $env:GITHUB_WORKSPACE 'build\web'
           Write-Host "Deploy mode: $mode"
-          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Deploy-Production.ps1" -PublishPath ".\build\web" -Mode $mode
+          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Deploy-Production.ps1" -PublishPath $publishPath -Mode $mode
           if ($LASTEXITCODE -ne 0) { throw "Deployment script exited with code $LASTEXITCODE." }

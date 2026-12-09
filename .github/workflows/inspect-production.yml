@@ -35,5 +35,6 @@ jobs:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
         run: |
           $ErrorActionPreference = 'Stop'
-          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Inspect-Production.ps1" -PublishPath ".\build\web"
+          $publishPath = Join-Path $env:GITHUB_WORKSPACE 'build\web'
+          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Inspect-Production.ps1" -PublishPath $publishPath
           if ($LASTEXITCODE -ne 0) { throw "Inspection exited with code $LASTEXITCODE." }
