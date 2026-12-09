@@ -184,7 +184,8 @@ function Test-ServedRelease([string[]] $CurlArgs, [string] $Root, [string] $Requ
     if ($ExpectedRelease.bundleSha256) {
         $temporaryBundle = [IO.Path]::GetTempFileName()
         try {
-            $status = & curl.exe @CurlArgs --compressed --output $temporaryBundle --write-out '%{http_code}' "$Root/main.dart.js?check=$RequestId"
+            # Request uncompressed bytes for the on-disk SHA-256 comparison.
+            $status = & curl.exe @CurlArgs --header 'Accept-Encoding: identity' --output $temporaryBundle --write-out '%{http_code}' "$Root/main.dart.js?check=$RequestId"
             return $LASTEXITCODE -eq 0 -and $status -eq '200' -and
                 (Get-FileHash -LiteralPath $temporaryBundle).Hash -eq $ExpectedRelease.bundleSha256
         }
