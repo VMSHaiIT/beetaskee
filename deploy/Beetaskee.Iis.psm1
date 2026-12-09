@@ -305,6 +305,14 @@ function Set-AppPoolsState($AppPools, [ValidateSet('Started', 'Stopped')][string
     throw "App pools did not reach $State within $($TimeoutSec)s."
 }
 
+function Invoke-FlutterCommand([string] $FailureMessage, [string[]] $FlutterArguments) {
+    $flutter = Get-Command -Name flutter.bat -CommandType Application -TotalCount 1 -ErrorAction Stop
+    # Windows PowerShell can turn native stderr messages into terminating errors.
+    $ErrorActionPreference = 'Continue'
+    & $flutter.Source @FlutterArguments 2>&1 | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { throw "$FailureMessage ($LASTEXITCODE)." }
+}
+
 function Invoke-FlutterWebBuild {
     if ([string]::IsNullOrWhiteSpace($env:BEETASKEE_FIREBASE_WEB_CONFIG)) {
         throw 'Set the repository variable BEETASKEE_FIREBASE_WEB_CONFIG to the Firebase Web SDK configuration JSON.'
@@ -322,10 +330,10 @@ function Invoke-FlutterWebBuild {
     $definesPath = Join-Path $env:RUNNER_TEMP ('beetaskee-firebase-' + [guid]::NewGuid().ToString('N') + '.json')
     try {
         [IO.File]::WriteAllText($definesPath, $env:BEETASKEE_FIREBASE_WEB_CONFIG)
-        & flutter.bat pub get --enforce-lockfile
-        if ($LASTEXITCODE -ne 0) { throw "Flutter dependency restore failed ($LASTEXITCODE)." }
-        & flutter.bat build web --release --no-pub --no-web-resources-cdn "--dart-define-from-file=$definesPath"
-        if ($LASTEXITCODE -ne 0) { throw "Flutter Web build failed ($LASTEXITCODE)." }
+        Invoke-FlutterCommand 'Flutter dependency restore failed' @('pub', 'get', '--enforce-lockfile')
+        Invoke-FlutterCommand 'Flutter Web build failed' @(
+            'build', 'web', '--release', '--no-pub', '--no-web-resources-cdn', "--dart-define-from-file=$definesPath"
+        )
         $publish = Join-Path $env:GITHUB_WORKSPACE 'build\web'
         Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'web\web.config') -Destination $publish -Force
         $release = @{ application = 'beetaskee'; firebaseProjectId = $config.projectId; commit = $env:GITHUB_SHA }
