@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -16,9 +17,22 @@ import 'services/repository.dart';
 import 'services/session.dart';
 import 'theme.dart';
 
+const _webFirebaseOptions = FirebaseOptions(
+  apiKey: String.fromEnvironment('apiKey'),
+  appId: String.fromEnvironment('appId'),
+  messagingSenderId: String.fromEnvironment('messagingSenderId'),
+  projectId: String.fromEnvironment('projectId'),
+  authDomain: String.fromEnvironment('authDomain'),
+  storageBucket: String.fromEnvironment('storageBucket'),
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(
+    options: kIsWeb && _webFirebaseOptions.projectId.isNotEmpty
+        ? _webFirebaseOptions
+        : DefaultFirebaseOptions.currentPlatform,
+  );
   await initializeDateFormatting('vi_VN');
   final repo = Repository();
   runApp(MultiProvider(

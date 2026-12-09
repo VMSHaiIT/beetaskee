@@ -1,0 +1,53 @@
+name: Test Beetaskee Runner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, beetaskee-iis]
+    timeout-minutes: 10
+
+    steps:
+      - name: Check Server
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Hostname: $env:COMPUTERNAME"
+          $identity = whoami
+          Write-Host "User: $identity"
+          Get-CimInstance Win32_Service -Filter "Name LIKE 'actions.runner.%'" |
+            Select-Object Name, StartName, State | Format-Table -AutoSize
+          Get-Service W3SVC
+
+          Import-Module WebAdministration
+          Write-Host 'IIS sites (name, app pool, physical path, bindings):'
+          Get-ChildItem IIS:\Sites | ForEach-Object {
+            [pscustomobject]@{
+              Site         = $_.Name
+              State        = $_.State
+              AppPool      = $_.applicationPool
+              PhysicalPath = [Environment]::ExpandEnvironmentVariables($_.physicalPath)
+              Bindings     = ($_.bindings.Collection | ForEach-Object { "$($_.protocol) $($_.bindingInformation)" }) -join '; '
+            }
+          } | Format-Table -AutoSize -Wrap | Out-String -Width 4096 | Write-Host
+
+          Write-Host 'IIS app pools:'
+          Get-ChildItem IIS:\AppPools | Select-Object Name, State, managedRuntimeVersion |
+            Format-Table -AutoSize | Out-String -Width 4096 | Write-Host
+
+          $productionPath = 'C:\web\beetaskee'
+          $targetConfig = 'D:\Deployments\Beetaskee\iis-target.json'
+          Write-Host "Production directory exists: $(Test-Path -LiteralPath $productionPath -PathType Container)"
+          Write-Host "Backup drive D: exists: $(Test-Path -LiteralPath 'D:\' -PathType Container)"
+          Write-Host "Target configuration exists: $(Test-Path -LiteralPath $targetConfig)"
+          Write-Host 'Required for build: Flutter SDK (verified locally with 3.50.0 / Dart 3.14.0), Git, curl and robocopy.'
+          Get-Command git.exe, flutter.bat, curl.exe, robocopy.exe | Select-Object Name, Source | Format-Table -AutoSize
+          flutter.bat --version
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK check failed.' }
+          if ($identity -ine 'nt authority\system') { throw 'Install the runner service under LocalSystem.' }
+          Write-Host 'Runner test completed successfully.'

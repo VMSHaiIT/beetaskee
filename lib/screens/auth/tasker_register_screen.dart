@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +32,7 @@ class _TaskerRegisterScreenState extends State<TaskerRegisterScreen> {
   final _address = TextEditingController();
   final _idNumber = TextEditingController();
   final Set<String> _services = {};
-  File? _avatar, _idFront, _idBack;
+  Uint8List? _avatar, _idFront, _idBack;
 
   String? _req(String? v) => (v == null || v.trim().isEmpty) ? 'Bắt buộc' : null;
 

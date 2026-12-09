@@ -43,7 +43,9 @@ functions/index.js          onJobCompleted – chia tiền, cộng ví
 
 ## Cài đặt
 
-Yêu cầu: Flutter ≥ 3.27, Node 20, Firebase CLI.
+Triển khai Flutter Web bằng GitHub Actions và IIS theo [hướng dẫn deploy](deploy/README.md).
+
+Yêu cầu theo lockfile: Flutter ≥ 3.47. CI đã được kiểm tra với Flutter 3.50.0. Cần Node 20 và Firebase CLI khi triển khai Cloud Functions.
 
 ```bash
 # 1. Sinh các thư mục android/ios (repo chỉ chứa lib + cấu hình)

@@ -1,0 +1,53 @@
+name: Build Beetaskee
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beetaskee-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, beetaskee-iis]
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Build and publish Flutter Web
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+        env:
+          BEETASKEE_FIREBASE_WEB_CONFIG: ${{ vars.BEETASKEE_FIREBASE_WEB_CONFIG }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module .\deploy\Beetaskee.Iis.psm1 -DisableNameChecking
+          Invoke-FlutterWebBuild
+
+      - name: Upload IIS publish package
+        uses: actions/upload-artifact@v4
+        with:
+          name: beetaskee-web
+          path: build/web/
+          if-no-files-found: error
+
+      - name: Back up or deploy to IIS
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+        env:
+          BEETASKEE_DEPLOY_MODE: ${{ vars.BEETASKEE_DEPLOY_MODE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $mode = if ($env:BEETASKEE_DEPLOY_MODE -ceq 'Deploy') { 'Deploy' } else { 'BackupOnly' }
+          Write-Host "Deploy mode: $mode"
+          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Deploy-Production.ps1" -PublishPath ".\build\web" -Mode $mode
+          if ($LASTEXITCODE -ne 0) { throw "Deployment script exited with code $LASTEXITCODE." }

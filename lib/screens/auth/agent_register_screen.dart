@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,7 +28,7 @@ class _AgentRegisterScreenState extends State<AgentRegisterScreen> {
   final _area = TextEditingController();
   final _address = TextEditingController();
   final _idNumber = TextEditingController();
-  File? _idFront, _idBack;
+  Uint8List? _idFront, _idBack;
   bool _agree = false;
 
   String? _req(String? v) => (v == null || v.trim().isEmpty) ? 'Bắt buộc' : null;

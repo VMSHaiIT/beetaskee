@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -127,8 +127,8 @@ class InfoRow extends StatelessWidget {
 /// Ô chọn ảnh (CCCD, ảnh đại diện).
 class ImagePickBox extends StatelessWidget {
   final String label;
-  final File? file;
-  final ValueChanged<File> onPicked;
+  final Uint8List? file;
+  final ValueChanged<Uint8List> onPicked;
   const ImagePickBox(
       {super.key, required this.label, required this.file, required this.onPicked});
 
@@ -150,7 +150,9 @@ class ImagePickBox extends StatelessWidget {
     );
     if (source == null) return;
     final x = await ImagePicker().pickImage(source: source, imageQuality: 70, maxWidth: 1600);
-    if (x != null) onPicked(File(x.path));
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    if (context.mounted) onPicked(bytes);
   }
 
   @override
@@ -165,7 +167,7 @@ class ImagePickBox extends StatelessWidget {
             border: Border.all(color: const Color(0xFFE0E0E0)),
             image: file == null
                 ? null
-                : DecorationImage(image: FileImage(file!), fit: BoxFit.cover),
+                : DecorationImage(image: MemoryImage(file!), fit: BoxFit.cover),
           ),
           child: file != null
               ? null

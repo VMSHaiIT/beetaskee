@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -46,8 +46,8 @@ class AuthService {
     required String area,
     required String address,
     required String idNumber,
-    File? idFront,
-    File? idBack,
+    Uint8List? idFront,
+    Uint8List? idBack,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
         email: email.trim(), password: password);
@@ -105,9 +105,9 @@ class AuthService {
     required String address,
     required String idNumber,
     required List<String> services,
-    File? avatar,
-    File? idFront,
-    File? idBack,
+    Uint8List? avatar,
+    Uint8List? idFront,
+    Uint8List? idBack,
   }) async {
     final agent = await lookupAgentCode(agentCode);
     if (agent == null) {

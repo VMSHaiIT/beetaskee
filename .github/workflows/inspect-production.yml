@@ -1,0 +1,39 @@
+name: Inspect Production Server (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beetaskee-production
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, beetaskee-iis]
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Build and publish Flutter Web
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+        env:
+          BEETASKEE_FIREBASE_WEB_CONFIG: ${{ vars.BEETASKEE_FIREBASE_WEB_CONFIG }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module .\deploy\Beetaskee.Iis.psm1 -DisableNameChecking
+          Invoke-FlutterWebBuild
+
+      - name: Inspect production (read-only)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\Inspect-Production.ps1" -PublishPath ".\build\web"
+          if ($LASTEXITCODE -ne 0) { throw "Inspection exited with code $LASTEXITCODE." }

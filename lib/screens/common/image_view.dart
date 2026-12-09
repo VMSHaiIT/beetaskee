@@ -23,7 +23,14 @@ class DocThumb extends StatelessWidget {
                                   foregroundColor: Colors.white,
                                   title: Text(label)),
                               body: Center(
-                                  child: InteractiveViewer(child: Image.network(url!))),
+                                child: InteractiveViewer(
+                                  child: Image.network(
+                                    url!,
+                                    webHtmlElementStrategy:
+                                        WebHtmlElementStrategy.fallback,
+                                  ),
+                                ),
+                              ),
                             )),
                   ),
           child: ClipRRect(
@@ -34,7 +41,11 @@ class DocThumb extends StatelessWidget {
               width: double.infinity,
               child: url == null
                   ? const Icon(Icons.image_not_supported_outlined, color: AppColors.grey)
-                  : Image.network(url!, fit: BoxFit.cover),
+                  : Image.network(
+                      url!,
+                      fit: BoxFit.cover,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                    ),
             ),
           ),
         ),

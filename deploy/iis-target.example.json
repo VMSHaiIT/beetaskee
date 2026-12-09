@@ -1,0 +1,10 @@
+{
+  "productionPath": "C:\\web\\beetaskee",
+  "firebaseProjectId": "",
+  "legacyBundleSha256": "",
+  "sites": ["beetaskee"],
+  "appPools": ["beetaskee"],
+  "healthHosts": ["https://beetaskee.com/"],
+  "protectedDirs": [],
+  "protectedFiles": []
+}
