@@ -31,6 +31,22 @@ class ProfileScreen extends StatelessWidget {
     await context.read<Repository>().updateProfile(me.uid, {'phone': v});
   }
 
+  Future<void> _changePassword(BuildContext context, AppUser me) async {
+    if (!await confirm(context,
+            'Gửi link đổi mật khẩu tới email ${me.email}?\nMở email và bấm vào link để đặt mật khẩu mới.') ||
+        !context.mounted) {
+      return;
+    }
+    try {
+      final email = await context.read<AuthService>().sendChangePasswordEmail();
+      if (context.mounted) {
+        showSnack(context, 'Đã gửi link đổi mật khẩu tới $email');
+      }
+    } catch (e) {
+      if (context.mounted) showSnack(context, authErrorText(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = context.watch<Session>().me;
@@ -96,6 +112,16 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.lock_reset, color: AppColors.primary),
+            title: const Text('Đổi mật khẩu'),
+            subtitle: const Text('Nhận link đổi mật khẩu qua email'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _changePassword(context, me),
+          ),
+        ),
         const SizedBox(height: 24),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(

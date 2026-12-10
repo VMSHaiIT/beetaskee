@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/app_user.dart';
 import '../../services/auth_service.dart';
 import '../../theme.dart';
+import '../../widgets/common.dart';
 
 /// Hiển thị khi hồ sơ chưa được duyệt / bị từ chối / bị khóa.
 class AccountStatusScreen extends StatelessWidget {
@@ -63,7 +64,9 @@ class AccountStatusScreen extends StatelessWidget {
               const Text('(dùng được sau khi được duyệt)',
                   style: TextStyle(fontSize: 12, color: AppColors.grey)),
             ],
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
+            const _EmailVerificationCard(),
+            const SizedBox(height: 24),
             OutlinedButton(
               onPressed: () => context.read<AuthService>().signOut(),
               child: const Text('Đăng xuất'),
@@ -71,6 +74,77 @@ class AccountStatusScreen extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Nhắc xác thực email và cho phép gửi lại email xác thực.
+class _EmailVerificationCard extends StatefulWidget {
+  const _EmailVerificationCard();
+  @override
+  State<_EmailVerificationCard> createState() => _EmailVerificationCardState();
+}
+
+class _EmailVerificationCardState extends State<_EmailVerificationCard> {
+  bool _busy = false;
+  late bool _verified = context.read<AuthService>().currentUser?.emailVerified ?? false;
+
+  Future<void> _resend() async {
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthService>().sendVerificationEmail();
+      if (mounted) showSnack(context, 'Đã gửi lại email xác thực, hãy kiểm tra hộp thư (cả mục Spam)');
+    } catch (e) {
+      if (mounted) showSnack(context, authErrorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _check() async {
+    final ok = await context.read<AuthService>().reloadEmailVerified();
+    if (!mounted) return;
+    setState(() => _verified = ok);
+    if (!ok) showSnack(context, 'Email chưa được xác thực', error: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = context.read<AuthService>().currentUser?.email ?? '';
+    if (_verified) {
+      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.verified, color: AppColors.green, size: 18),
+        const SizedBox(width: 6),
+        Flexible(child: Text('Email $email đã được xác thực',
+            style: const TextStyle(color: AppColors.green))),
+      ]);
+    }
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(children: [
+        const Row(children: [
+          Icon(Icons.mark_email_unread_outlined, color: AppColors.primaryDark),
+          SizedBox(width: 8),
+          Text('Xác thực email', style: TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 6),
+        Text('Chúng tôi đã gửi link xác thực tới $email. '
+            'Mở email và bấm vào link để xác thực tài khoản.',
+            style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 8),
+        Row(children: [
+          TextButton(
+            onPressed: _busy ? null : _resend,
+            child: const Text('Gửi lại email'),
+          ),
+          const Spacer(),
+          TextButton(onPressed: _check, child: const Text('Tôi đã xác thực')),
+        ]),
+      ]),
     );
   }
 }

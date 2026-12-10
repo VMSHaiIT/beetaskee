@@ -13,6 +13,11 @@ class AuthService {
   final _db = FirebaseFirestore.instance;
   final _storage = StorageService();
 
+  AuthService() {
+    // Email xác thực / đặt lại mật khẩu của Firebase gửi bằng tiếng Việt.
+    _auth.setLanguageCode('vi');
+  }
+
   Stream<User?> authChanges() => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
 
@@ -23,6 +28,36 @@ class AuthService {
 
   Future<void> resetPassword(String email) =>
       _auth.sendPasswordResetEmail(email: email.trim());
+
+  /// Gửi link đổi mật khẩu tới email của tài khoản đang đăng nhập.
+  Future<String> sendChangePasswordEmail() async {
+    final email = _auth.currentUser?.email;
+    if (email == null || email.isEmpty) throw Exception('Tài khoản chưa có email');
+    await _auth.sendPasswordResetEmail(email: email);
+    return email;
+  }
+
+  /// Gửi (lại) email xác thực địa chỉ email.
+  Future<void> sendVerificationEmail() async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Bạn chưa đăng nhập');
+    await user.sendEmailVerification();
+  }
+
+  /// Tải lại trạng thái tài khoản; trả về true nếu email đã được xác thực.
+  Future<bool> reloadEmailVerified() async {
+    await _auth.currentUser?.reload();
+    return _auth.currentUser?.emailVerified ?? false;
+  }
+
+  /// Gửi email xác thực ngay sau khi đăng ký. Lỗi gửi mail không chặn đăng ký.
+  Future<void> _sendWelcomeVerification(User user) async {
+    try {
+      await user.sendEmailVerification();
+    } catch (_) {
+      // Người dùng có thể bấm "Gửi lại email xác thực" ở màn chờ duyệt.
+    }
+  }
 
   /// Sinh mã Agent dạng AGxxxxxx, kiểm tra trùng.
   Future<String> _generateAgentCode() async {
@@ -85,6 +120,7 @@ class AuthService {
       'active': false, // Admin duyệt xong mới bật
     });
     await batch.commit();
+    await _sendWelcomeVerification(cred.user!);
   }
 
   /// Tra cứu mã Agent trước khi Tasker đăng ký.
@@ -141,6 +177,7 @@ class AuthService {
       ...user.toMap(),
       'createdAt': FieldValue.serverTimestamp(),
     });
+    await _sendWelcomeVerification(cred.user!);
   }
 }
 
@@ -153,7 +190,7 @@ String authErrorText(Object e) {
         'Sai email hoặc mật khẩu',
       'email-already-in-use' => 'Email đã được sử dụng',
       'weak-password' => 'Mật khẩu quá yếu (tối thiểu 6 ký tự)',
-      'too-many-requests' => 'Thử lại sau ít phút',
+      'too-many-requests' => 'Bạn thao tác quá nhanh, thử lại sau ít phút',
       _ => e.message ?? e.code,
     };
   }

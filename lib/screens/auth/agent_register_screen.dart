@@ -62,7 +62,11 @@ class _AgentRegisterScreenState extends State<AgentRegisterScreen> {
             idFront: _idFront,
             idBack: _idBack,
           );
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      if (mounted) {
+        showSnack(context,
+            'Đăng ký thành công! Đã gửi email xác thực tới ${_email.text.trim()}');
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      }
     } catch (e) {
       if (mounted) showSnack(context, authErrorText(e), error: true);
     } finally {
