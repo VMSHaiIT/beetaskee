@@ -100,3 +100,57 @@ class Job {
         'taskerName': taskerName,
       };
 }
+
+/// Mức độ gấp của việc, tính theo thời gian còn lại đến giờ làm.
+enum Urgency { now, urgent, today, upcoming }
+
+Urgency urgencyOf(DateTime scheduledAt, [DateTime? now]) {
+  final left = scheduledAt.difference(now ?? DateTime.now());
+  if (left.inMinutes < 120) return Urgency.now;
+  if (left.inHours < 6) return Urgency.urgent;
+  if (left.inHours < 24) return Urgency.today;
+  return Urgency.upcoming;
+}
+
+String urgencyLabel(Urgency u) => switch (u) {
+      Urgency.now => 'Cần ngay',
+      Urgency.urgent => 'Rất gấp',
+      Urgency.today => 'Trong 24h',
+      Urgency.upcoming => 'Sắp tới',
+    };
+
+/// Bản công khai của việc đang tìm Tasker (không có thông tin khách hàng).
+class PublicJob {
+  final String id;
+  final String service;
+  final String area;
+  final DateTime scheduledAt;
+  final double durationHours;
+  final num price;
+  final DateTime? createdAt;
+
+  const PublicJob({
+    required this.id,
+    required this.service,
+    required this.area,
+    required this.scheduledAt,
+    required this.durationHours,
+    required this.price,
+    this.createdAt,
+  });
+
+  factory PublicJob.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? {};
+    return PublicJob(
+      id: doc.id,
+      service: d['service'] ?? 'cleaning',
+      area: d['area'] ?? '',
+      scheduledAt: (d['scheduledAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      durationHours: (d['durationHours'] ?? 2).toDouble(),
+      price: d['price'] ?? 0,
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  Urgency get urgency => urgencyOf(scheduledAt);
+}

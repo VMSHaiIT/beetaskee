@@ -113,6 +113,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------------- Bảng việc công khai (chỉ Cloud Function ghi) ----------------
+    // Không chứa thông tin khách hàng; hiển thị ở màn hình đăng nhập.
+    match /publicJobs/{jobId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // ---------------- Giao dịch ví (chỉ Cloud Function ghi) ----------------
     match /transactions/{txId} {
       allow read: if signedIn() && (resource.data.userId == uid() || isAdmin());

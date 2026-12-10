@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/job.dart';
 import '../../services/auth_service.dart';
+import '../../services/repository.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'agent_register_screen.dart';
 import 'tasker_register_screen.dart';
+import 'urgent_jobs_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,6 +21,26 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pass = TextEditingController();
   bool _busy = false;
   bool _obscure = true;
+  late final Stream<List<PublicJob>> _publicJobs =
+      context.read<Repository>().watchPublicJobs();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _pass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openUrgentJobs() async {
+    final action = await Navigator.push<UrgentJobsAction>(
+        context, MaterialPageRoute(builder: (_) => const UrgentJobsScreen()));
+    if (!mounted || action == null) return;
+    if (action == UrgentJobsAction.register) {
+      _openRegister();
+    } else {
+      showSnack(context, 'Đăng nhập để nhận việc và xem chi tiết');
+    }
+  }
 
   Future<void> _login() async {
     if (_email.text.isEmpty || _pass.text.isEmpty) {
@@ -146,6 +169,23 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 14),
               OutlinedButton(onPressed: _openRegister, child: const Text('ĐĂNG KÝ ĐỐI TÁC')),
+              const SizedBox(height: 24),
+              StreamBuilder<List<PublicJob>>(
+                stream: _publicJobs,
+                builder: (_, snap) {
+                  final jobs = snap.data ?? const <PublicJob>[];
+                  final now = DateTime.now();
+                  final upcoming = jobs.where((j) => j.scheduledAt.isAfter(now)).toList();
+                  final hot = upcoming
+                      .where((j) => urgencyOf(j.scheduledAt, now).index <= Urgency.urgent.index)
+                      .length;
+                  return _UrgentJobsBanner(
+                    total: snap.hasData ? upcoming.length : null,
+                    hot: hot,
+                    onTap: _openUrgentJobs,
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -188,4 +228,74 @@ class _RoleTile extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Nút nổi bật trên màn đăng nhập: xem các việc đang cần người gấp.
+class _UrgentJobsBanner extends StatelessWidget {
+  final int? total;
+  final int hot;
+  final VoidCallback onTap;
+  const _UrgentJobsBanner({required this.total, required this.hot, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = switch (total) {
+      null => 'Đang tải việc mới…',
+      0 => 'Xem các việc mới nhất ngay khi được đăng',
+      _ when hot > 0 => '$hot việc cần người trong 6 giờ tới · $total việc đang mở',
+      _ => '$total việc đang tìm Tasker',
+    };
+    return Material(
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.primary, AppColors.primaryDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.local_fire_department, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Việc đang cần gấp',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5)),
+                ]),
+              ),
+              if (hot > 0)
+                Container(
+                  margin: const EdgeInsets.only(right: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                  child: Text('$hot',
+                      style: const TextStyle(
+                          color: AppColors.red, fontWeight: FontWeight.w800, fontSize: 13)),
+                ),
+              const Icon(Icons.chevron_right, color: Colors.white),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

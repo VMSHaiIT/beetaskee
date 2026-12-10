@@ -102,6 +102,17 @@ class Repository {
       .snapshots()
       .map((s) => s.docs.map(Job.fromDoc).toList());
 
+  /// Việc đang tìm Tasker – bản công khai, xem được khi chưa đăng nhập.
+  Stream<List<PublicJob>> watchPublicJobs() => _db
+      .collection('publicJobs')
+      .where('scheduledAt',
+          isGreaterThanOrEqualTo:
+              Timestamp.fromDate(DateTime.now().subtract(const Duration(minutes: 30))))
+      .orderBy('scheduledAt')
+      .limit(300)
+      .snapshots()
+      .map((s) => s.docs.map(PublicJob.fromDoc).toList());
+
   Stream<Job?> watchJob(String jobId) =>
       _jobs.doc(jobId).snapshots().map((d) => d.exists ? Job.fromDoc(d) : null);
 

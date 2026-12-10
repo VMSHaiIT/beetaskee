@@ -4,7 +4,8 @@
  *  - Agent nhận : giá * hoa hồng Agent
  * Tỉ lệ cấu hình tại settings/commission { platformRate, agentRate }.
  */
-const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
@@ -66,5 +67,76 @@ exports.onJobCompleted = onDocumentUpdated(
         platformAmount: price - taskerAmount - agentAmount,
       });
     });
+  }
+);
+
+/* ------------------------------------------------------------------
+ * Bảng việc công khai (publicJobs) – hiển thị ở màn hình đăng nhập.
+ * Chỉ chứa thông tin không nhạy cảm: dịch vụ, khu vực, giờ, thù lao.
+ * KHÔNG chứa tên / SĐT / địa chỉ chi tiết của khách.
+ * ------------------------------------------------------------------ */
+const AREA_RE = /^(quận|quan|huyện|huyen|q\.?\s*\d|thị xã|thi xa|tp\.?\s*thủ đức|thành phố thủ đức)/i;
+
+/** Lấy khu vực (quận/huyện) từ địa chỉ, bỏ phần số nhà / tên đường. */
+function areaOf(address) {
+  const parts = String(address || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return '';
+  const rest = parts.slice(1);
+  return rest.find((p) => AREA_RE.test(p)) || rest[rest.length - 1];
+}
+
+function publicView(job) {
+  return {
+    service: job.service || 'cleaning',
+    area: areaOf(job.address),
+    scheduledAt: job.scheduledAt,
+    durationHours: Number(job.durationHours) || 2,
+    price: Number(job.price) || 0,
+    createdAt: job.createdAt || FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+}
+
+function isPublishable(job) {
+  return (
+    job &&
+    job.status === 'open' &&
+    job.scheduledAt &&
+    job.scheduledAt.toMillis() > Date.now() - 60 * 60 * 1000
+  );
+}
+
+exports.syncPublicJob = onDocumentWritten(
+  { document: 'jobs/{jobId}', region: 'asia-southeast1' },
+  async (event) => {
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    const ref = db.doc(`publicJobs/${event.params.jobId}`);
+    if (isPublishable(after)) {
+      await ref.set(publicView(after));
+    } else {
+      await ref.delete();
+    }
+  }
+);
+
+/** Định kỳ: đồng bộ lại toàn bộ (backfill lần đầu) và dọn việc đã quá giờ. */
+exports.refreshPublicJobs = onSchedule(
+  { schedule: 'every 30 minutes', region: 'asia-southeast1', timeZone: 'Asia/Ho_Chi_Minh' },
+  async () => {
+    const since = new Date(Date.now() - 60 * 60 * 1000);
+    const [open, mirrored] = await Promise.all([
+      db.collection('jobs').where('status', '==', 'open').where('scheduledAt', '>=', since).get(),
+      db.collection('publicJobs').select().get(),
+    ]);
+    const keep = new Set(open.docs.map((d) => d.id));
+    const writer = db.bulkWriter();
+    open.docs.forEach((d) => writer.set(db.doc(`publicJobs/${d.id}`), publicView(d.data())));
+    mirrored.docs.forEach((d) => {
+      if (!keep.has(d.id)) writer.delete(d.ref);
+    });
+    await writer.close();
   }
 );
